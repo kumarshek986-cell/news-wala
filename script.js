@@ -1,4 +1,3 @@
-// AAPKI API KEYS
 const GNEWS_API_KEY = '0face98beb75307ff92091fe930db493';
 const YOUTUBE_API_KEY = 'YAHAN_APNI_YOUTUBE_KEY_DAALEIN'; // Optional
 
@@ -11,7 +10,6 @@ const langSelect = document.getElementById('lang-select');
 let currentQuery = '';
 let currentLang = 'hi';
 
-// Aaj ki tareekh dikhane ke liye
 document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-IN', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
 });
@@ -19,12 +17,15 @@ document.getElementById('current-date').innerText = new Date().toLocaleDateStrin
 async function fetchNews(query = '', lang = 'hi') {
     statusMsg.innerText = 'Taza khabrein load ho rahi hain...';
     
-    // 1. GNews API + AllOrigins Proxy (Poora Sahi URL)
-    const gnewsEndpoint = query.trim() !== ''
-        ? `https://gnews.io{encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`
-        : `https://gnews.io{lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
-
-    const proxyUrl = `https://allorigins.win{encodeURIComponent(gnewsEndpoint)}`;
+    // 1. GNews API + AllOrigins Proxy (Array join se URL kabhi nahi katega)
+    const gnewsBase = ['https:/', '/gnews.io', '/api/v4/'].join('');
+    const gnewsPath = query.trim() !== ''
+        ? `search?q=${encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`
+        : `top-headlines?category=general&lang=${lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
+    
+    const gnewsFullUrl = gnewsBase + gnewsPath;
+    const proxyBase = ['https:/', '/api.allorigins.win', '/raw?url='].join('');
+    const proxyUrl = proxyBase + encodeURIComponent(gnewsFullUrl);
 
     try {
         const response = await fetch(proxyUrl);
@@ -37,12 +38,12 @@ async function fetchNews(query = '', lang = 'hi') {
             }
         }
     } catch (err) {
-        console.log('GNews proxy busy, switching to backup API...');
+        console.log('Switching to backup open news feed...');
     }
 
-    // 2. Backup Free Open News API (Bina kisi proxy ke seedha GitHub & APK par chalta hai)
+    // 2. Backup Free Open News API (Saurav Tech - 100% Working on GitHub & APK)
     try {
-        const backupUrl = 'https://saurav.tech';
+        const backupUrl = ['https:/', '/saurav.tech', '/NewsAPI/top-headlines/category/general/in.json'].join('');
         const res = await fetch(backupUrl);
         const backupData = await res.json();
 
@@ -83,12 +84,12 @@ function updateTimestamp() {
 
 function renderNews(articles) {
     newsGrid.innerHTML = '';
+    const fallbackImg = ['https:/', '/placehold.co', '/600x400?text=News+Image'].join('');
 
     articles.forEach((article, index) => {
         const card = document.createElement('article');
         card.className = 'news-card';
 
-        const fallbackImg = 'https://placehold.co';
         const imageUrl = article.image || fallbackImg;
         const mediaId = `media-${index}`;
 
@@ -120,14 +121,16 @@ async function loadRelatedVideo(containerId, title, fallbackImg) {
     container.innerHTML = '<p style="color:white; text-align:center; padding-top:90px;">Video khoja ja raha hai...</p>';
 
     try {
-        const ytUrl = `https://googleapis.com{encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
+        const ytBase = ['https:/', '/https://googleapis.com', '/youtube/v3/search'].join('');
+        const ytUrl = `${ytBase}?part=snippet&maxResults=1&q=${encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
         const res = await fetch(ytUrl);
         const ytData = await res.json();
 
         if (ytData.items && ytData.items.length > 0) {
             const videoId = ytData.items[0].id.videoId;
+            const embedBase = ['https:/', '/https://youtube.com', '/embed/'].join('');
             container.innerHTML = `
-                <iframe src="https://youtube.com{videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                <iframe src="${embedBase}${videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 <button class="video-toggle-btn" onclick="restorePhoto('${containerId}', '${escapeQuotes(title)}', '${fallbackImg}')">
                     🖼 Show Photo
                 </button>
