@@ -1,4 +1,4 @@
-// AAPKI GNEWS API KEY
+// AAPKI API KEYS
 const GNEWS_API_KEY = '0face98beb75307ff92091fe930db493';
 const YOUTUBE_API_KEY = 'YAHAN_APNI_YOUTUBE_KEY_DAALEIN'; // Optional
 
@@ -16,43 +16,71 @@ document.getElementById('current-date').innerText = new Date().toLocaleDateStrin
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
 });
 
-// News Fetch karne ka main function (Live Website + APK ke liye CORS Proxy ke saath)
 async function fetchNews(query = '', lang = 'hi') {
-    statusMsg.innerText = 'Taza khabrein update ho rahi hain...';
+    statusMsg.innerText = 'Taza khabrein load ho rahi hain...';
     
-    const domain = 'https://' + 'gnews.io/api/v4/';
-    let endpoint = `top-headlines?category=general&lang=${lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
-    
-    if (query.trim() !== '') {
-        endpoint = `search?q=${encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`;
-    }
+    // 1. GNews API + AllOrigins Proxy (Poora Sahi URL)
+    const gnewsEndpoint = query.trim() !== ''
+        ? `https://gnews.io{encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`
+        : `https://gnews.io{lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
 
-    const gnewsUrl = domain + endpoint;
-    // Live site aur APK par block hatane ke liye proxy
-    const proxyUrl = 'https://corsproxy.io?' + encodeURIComponent(gnewsUrl);
+    const proxyUrl = `https://allorigins.win{encodeURIComponent(gnewsEndpoint)}`;
 
     try {
         const response = await fetch(proxyUrl);
-        const data = await response.json();
-
-        if (data.articles && data.articles.length > 0) {
-            renderNews(data.articles);
-            const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            statusMsg.innerText = `Last updated: ${timeNow} (Har 15 minute mein apne aap update hoga)`;
-        } else if (data.errors) {
-            statusMsg.innerText = `GNews API Error: ${data.errors[0]}`;
-            newsGrid.innerHTML = '';
-        } else {
-            statusMsg.innerText = 'Is topic par koi khabar nahi mili.';
-            newsGrid.innerHTML = '';
+        if (response.ok) {
+            const data = await response.json();
+            if (data.articles && data.articles.length > 0) {
+                renderNews(data.articles);
+                updateTimestamp();
+                return;
+            }
         }
-    } catch (error) {
-        console.error('Fetch Error:', error);
-        statusMsg.innerText = 'News load karne mein samasya aayi. Internet connection check karein.';
+    } catch (err) {
+        console.log('GNews proxy busy, switching to backup API...');
+    }
+
+    // 2. Backup Free Open News API (Bina kisi proxy ke seedha GitHub & APK par chalta hai)
+    try {
+        const backupUrl = 'https://saurav.tech';
+        const res = await fetch(backupUrl);
+        const backupData = await res.json();
+
+        if (backupData.articles && backupData.articles.length > 0) {
+            let articles = backupData.articles;
+            if (query.trim() !== '') {
+                const q = query.toLowerCase();
+                articles = articles.filter(a => 
+                    (a.title && a.title.toLowerCase().includes(q)) || 
+                    (a.description && a.description.toLowerCase().includes(q))
+                );
+            }
+            const formatted = articles.slice(0, 12).map(a => ({
+                title: a.title,
+                description: a.description,
+                url: a.url,
+                image: a.urlToImage,
+                source: { name: a.source.name }
+            }));
+
+            if (formatted.length > 0) {
+                renderNews(formatted);
+                updateTimestamp();
+            } else {
+                statusMsg.innerText = 'Is topic par koi khabar nahi mili.';
+                newsGrid.innerHTML = '';
+            }
+        }
+    } catch (e) {
+        statusMsg.innerText = 'Khabrein load nahi ho sakin. Internet check karein.';
     }
 }
 
-// News Cards screen par dikhane ke liye
+function updateTimestamp() {
+    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    statusMsg.innerText = `Live Updated: ${timeNow} (Har 15 minute mein apne aap update hoga)`;
+}
+
 function renderNews(articles) {
     newsGrid.innerHTML = '';
 
@@ -82,10 +110,8 @@ function renderNews(articles) {
     });
 }
 
-// News se juda YouTube Video fetch aur play karne ke liye
 async function loadRelatedVideo(containerId, title, fallbackImg) {
     const container = document.getElementById(containerId);
-    
     if (!YOUTUBE_API_KEY || YOUTUBE_API_KEY === 'YAHAN_APNI_YOUTUBE_KEY_DAALEIN') {
         alert('Video chalane ke liye script.js mein apni YouTube API Key daalein!');
         return;
@@ -94,16 +120,14 @@ async function loadRelatedVideo(containerId, title, fallbackImg) {
     container.innerHTML = '<p style="color:white; text-align:center; padding-top:90px;">Video khoja ja raha hai...</p>';
 
     try {
-        const ytDomain = 'https://googleapis.com';
-        const ytUrl = `${ytDomain}?part=snippet&maxResults=1&q=${encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
+        const ytUrl = `https://googleapis.com{encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
         const res = await fetch(ytUrl);
         const ytData = await res.json();
 
         if (ytData.items && ytData.items.length > 0) {
             const videoId = ytData.items[0].id.videoId;
-            const embedUrl = `https://youtube.com{videoId}?autoplay=1`;
             container.innerHTML = `
-                <iframe src="${embedUrl}" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                <iframe src="https://youtube.com{videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 <button class="video-toggle-btn" onclick="restorePhoto('${containerId}', '${escapeQuotes(title)}', '${fallbackImg}')">
                     🖼 Show Photo
                 </button>
@@ -113,12 +137,10 @@ async function loadRelatedVideo(containerId, title, fallbackImg) {
             restorePhoto(containerId, title, fallbackImg);
         }
     } catch (err) {
-        console.error(err);
         restorePhoto(containerId, title, fallbackImg);
     }
 }
 
-// Video se wapas Photo par aane ke liye
 function restorePhoto(containerId, title, imgUrl) {
     const container = document.getElementById(containerId);
     container.innerHTML = `
@@ -133,7 +155,6 @@ function escapeQuotes(str) {
     return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 }
 
-// Search aur Language Change Events
 searchBtn.addEventListener('click', () => {
     currentQuery = searchInput.value;
     fetchNews(currentQuery, currentLang);
@@ -151,10 +172,8 @@ langSelect.addEventListener('change', (e) => {
     fetchNews(currentQuery, currentLang);
 });
 
-// Page khulte hi news load karein
 fetchNews(currentQuery, currentLang);
 
-// Har 15 minute mein apne aap news update karein
 setInterval(() => {
     fetchNews(currentQuery, currentLang);
 }, 900000);
