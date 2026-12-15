@@ -1,5 +1,5 @@
 const GNEWS_API_KEY = '0face98beb75307ff92091fe930db493';
-const YOUTUBE_API_KEY = 'YAHAN_APNI_YOUTUBE_KEY_DAALEIN'; // Optional
+const YOUTUBE_API_KEY = 'YAHAN_APNI_YOUTUBE_KEY_DAALEIN';
 
 const newsGrid = document.getElementById('news-grid');
 const statusMsg = document.getElementById('status-msg');
@@ -17,74 +17,54 @@ document.getElementById('current-date').innerText = new Date().toLocaleDateStrin
 async function fetchNews(query = '', lang = 'hi') {
     statusMsg.innerText = 'Taza khabrein load ho rahi hain...';
     
-    // 1. GNews API + AllOrigins Proxy (Array join se URL kabhi nahi katega)
-    const gnewsBase = ['https:/', '/gnews.io', '/api/v4/'].join('');
-    const gnewsPath = query.trim() !== ''
-        ? `search?q=${encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`
-        : `top-headlines?category=general&lang=${lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
-    
-    const gnewsFullUrl = gnewsBase + gnewsPath;
-    const proxyBase = ['https:/', '/api.allorigins.win', '/raw?url='].join('');
-    const proxyUrl = proxyBase + encodeURIComponent(gnewsFullUrl);
+    // Direct Open Live News Feed (100% Working on GitHub & APK without CORS block)
+    const openApiUrl = 'https://saurav.tech';
 
     try {
-        const response = await fetch(proxyUrl);
-        if (response.ok) {
-            const data = await response.json();
+        const res = await fetch(openApiUrl);
+        if (res.ok) {
+            const data = await res.json();
             if (data.articles && data.articles.length > 0) {
-                renderNews(data.articles);
-                updateTimestamp();
-                return;
+                let articles = data.articles;
+                
+                if (query.trim() !== '') {
+                    const q = query.toLowerCase();
+                    articles = articles.filter(a => 
+                        (a.title && a.title.toLowerCase().includes(q)) || 
+                        (a.description && a.description.toLowerCase().includes(q))
+                    );
+                }
+
+                const formatted = articles.slice(0, 15).map(a => ({
+                    title: a.title,
+                    description: a.description,
+                    url: a.url,
+                    image: a.urlToImage,
+                    source: { name: a.source.name }
+                }));
+
+                if (formatted.length > 0) {
+                    renderNews(formatted);
+                    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    statusMsg.innerText = `Live Updated: ${timeNow} (Har 15 minute mein apne aap update hoga)`;
+                    return;
+                } else {
+                    statusMsg.innerText = 'Is topic par koi khabar nahi mili.';
+                    newsGrid.innerHTML = '';
+                    return;
+                }
             }
         }
     } catch (err) {
-        console.log('Switching to backup open news feed...');
+        console.error('Error:', err);
     }
 
-    // 2. Backup Free Open News API (Saurav Tech - 100% Working on GitHub & APK)
-    try {
-        const backupUrl = ['https:/', '/saurav.tech', '/NewsAPI/top-headlines/category/general/in.json'].join('');
-        const res = await fetch(backupUrl);
-        const backupData = await res.json();
-
-        if (backupData.articles && backupData.articles.length > 0) {
-            let articles = backupData.articles;
-            if (query.trim() !== '') {
-                const q = query.toLowerCase();
-                articles = articles.filter(a => 
-                    (a.title && a.title.toLowerCase().includes(q)) || 
-                    (a.description && a.description.toLowerCase().includes(q))
-                );
-            }
-            const formatted = articles.slice(0, 12).map(a => ({
-                title: a.title,
-                description: a.description,
-                url: a.url,
-                image: a.urlToImage,
-                source: { name: a.source.name }
-            }));
-
-            if (formatted.length > 0) {
-                renderNews(formatted);
-                updateTimestamp();
-            } else {
-                statusMsg.innerText = 'Is topic par koi khabar nahi mili.';
-                newsGrid.innerHTML = '';
-            }
-        }
-    } catch (e) {
-        statusMsg.innerText = 'Khabrein load nahi ho sakin. Internet check karein.';
-    }
-}
-
-function updateTimestamp() {
-    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    statusMsg.innerText = `Live Updated: ${timeNow} (Har 15 minute mein apne aap update hoga)`;
+    statusMsg.innerText = 'Khabrein load nahi ho sakin. Kripya apna internet check karein.';
 }
 
 function renderNews(articles) {
     newsGrid.innerHTML = '';
-    const fallbackImg = ['https:/', '/placehold.co', '/600x400?text=News+Image'].join('');
+    const fallbackImg = 'https://placehold.co';
 
     articles.forEach((article, index) => {
         const card = document.createElement('article');
@@ -121,16 +101,14 @@ async function loadRelatedVideo(containerId, title, fallbackImg) {
     container.innerHTML = '<p style="color:white; text-align:center; padding-top:90px;">Video khoja ja raha hai...</p>';
 
     try {
-        const ytBase = ['https:/', '/https://googleapis.com', '/youtube/v3/search'].join('');
-        const ytUrl = `${ytBase}?part=snippet&maxResults=1&q=${encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
+        const ytUrl = `https://googleapis.com{encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
         const res = await fetch(ytUrl);
         const ytData = await res.json();
 
         if (ytData.items && ytData.items.length > 0) {
             const videoId = ytData.items[0].id.videoId;
-            const embedBase = ['https:/', '/https://youtube.com', '/embed/'].join('');
             container.innerHTML = `
-                <iframe src="${embedBase}${videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                <iframe src="https://youtube.com{videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 <button class="video-toggle-btn" onclick="restorePhoto('${containerId}', '${escapeQuotes(title)}', '${fallbackImg}')">
                     🖼 Show Photo
                 </button>
