@@ -16,11 +16,10 @@ document.getElementById('current-date').innerText = new Date().toLocaleDateStrin
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
 });
 
-// News Fetch karne ka main function
+// News Fetch karne ka main function (Live Website + APK ke liye CORS Proxy ke saath)
 async function fetchNews(query = '', lang = 'hi') {
     statusMsg.innerText = 'Taza khabrein update ho rahi hain...';
     
-    // Sahi GNews URL banana
     const domain = 'https://' + 'gnews.io/api/v4/';
     let endpoint = `top-headlines?category=general&lang=${lang}&country=in&max=9&apikey=${GNEWS_API_KEY}`;
     
@@ -28,16 +27,18 @@ async function fetchNews(query = '', lang = 'hi') {
         endpoint = `search?q=${encodeURIComponent(query)}&lang=${lang}&max=9&apikey=${GNEWS_API_KEY}`;
     }
 
-    const fullUrl = domain + endpoint;
+    const gnewsUrl = domain + endpoint;
+    // Live site aur APK par block hatane ke liye proxy
+    const proxyUrl = 'https://corsproxy.io?' + encodeURIComponent(gnewsUrl);
 
     try {
-        const response = await fetch(fullUrl);
+        const response = await fetch(proxyUrl);
         const data = await response.json();
 
         if (data.articles && data.articles.length > 0) {
             renderNews(data.articles);
             const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            statusMsg.innerText = `Last updated: ${timeNow} (Har 5 minute mein apne aap update hoga)`;
+            statusMsg.innerText = `Last updated: ${timeNow} (Har 15 minute mein apne aap update hoga)`;
         } else if (data.errors) {
             statusMsg.innerText = `GNews API Error: ${data.errors[0]}`;
             newsGrid.innerHTML = '';
@@ -47,7 +48,7 @@ async function fetchNews(query = '', lang = 'hi') {
         }
     } catch (error) {
         console.error('Fetch Error:', error);
-        statusMsg.innerText = 'Browser ne direct connection block kiya hai. Neeche diye gaye Step 2 (Terminal/Live Server) se chalaein.';
+        statusMsg.innerText = 'News load karne mein samasya aayi. Internet connection check karein.';
     }
 }
 
@@ -59,7 +60,7 @@ function renderNews(articles) {
         const card = document.createElement('article');
         card.className = 'news-card';
 
-        const fallbackImg = 'https://' + 'placehold.co/600x400?text=News+Image';
+        const fallbackImg = 'https://placehold.co';
         const imageUrl = article.image || fallbackImg;
         const mediaId = `media-${index}`;
 
@@ -93,14 +94,14 @@ async function loadRelatedVideo(containerId, title, fallbackImg) {
     container.innerHTML = '<p style="color:white; text-align:center; padding-top:90px;">Video khoja ja raha hai...</p>';
 
     try {
-        const ytDomain = 'https://' + 'https://googleapis.com';
+        const ytDomain = 'https://googleapis.com';
         const ytUrl = `${ytDomain}?part=snippet&maxResults=1&q=${encodeURIComponent(title + ' news')}&type=video&key=${YOUTUBE_API_KEY}`;
         const res = await fetch(ytUrl);
         const ytData = await res.json();
 
         if (ytData.items && ytData.items.length > 0) {
             const videoId = ytData.items[0].id.videoId;
-            const embedUrl = 'https://' + `https://youtube.com{videoId}?autoplay=1`;
+            const embedUrl = `https://youtube.com{videoId}?autoplay=1`;
             container.innerHTML = `
                 <iframe src="${embedUrl}" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 <button class="video-toggle-btn" onclick="restorePhoto('${containerId}', '${escapeQuotes(title)}', '${fallbackImg}')">
@@ -153,7 +154,7 @@ langSelect.addEventListener('change', (e) => {
 // Page khulte hi news load karein
 fetchNews(currentQuery, currentLang);
 
-// Har 5 minute mein apne aap news update karein
+// Har 15 minute mein apne aap news update karein
 setInterval(() => {
     fetchNews(currentQuery, currentLang);
-}, 300000);
+}, 900000);
