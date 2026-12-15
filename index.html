@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Classic Chronicle - Live News</title>
+    <!-- Classic Newspaper Fonts -->
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="classic-header">
+        <div class="top-bar">
+            <span id="current-date">Loading date...</span>
+            <span class="live-indicator">● LIVE AUTO-UPDATING</span>
+        </div>
+        <h1 class="brand-title">THE CLASSIC CHRONICLE</h1>
+        <p class="tagline">Har Pal Ki Khabar, Classic Andaaz Mein</p>
+        
+        <!-- Search Bar aur Language Filter -->
+        <div class="controls-container">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Topic search karein (jaise: Cricket, Tech, India)...">
+                <button id="search-btn">Search</button>
+            </div>
+            <select id="lang-select">
+                <option value="hi">Hindi (हिंदी)</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="status-msg" class="status-msg">Taza khabrein load ho rahi hain...</div>
+        <!-- Yahan saari news cards apne aap aayengi -->
+        <section id="news-grid" class="news-grid"></section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
